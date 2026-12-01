@@ -5,6 +5,17 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
+from isar_anymal.robot.api.anymal_api.models import (
+    OrientationDto,
+    PoseAtTimeDto,
+    PoseDto,
+    PoseValueDto,
+    PositionDto,
+    StateEventDto,
+)
+from isar_anymal.robot.api.anymal_api.server_sent_event_handlers.pose_handler import (
+    PoseHandler,
+)
 from isar_anymal.robot.recording.livekit_capture import _LiveKitRecorder, _TrackEncoder
 from isar_anymal.robot.recording.mission_recorder import AnymalMissionRecorder
 from isar_anymal.robot.recording.models import (
@@ -12,6 +23,7 @@ from isar_anymal.robot.recording.models import (
     DriverCameraRecording,
     DriverRecordingSession,
 )
+from isar_anymal.robot.recording.pose_collector import POSE_LOG_FILENAME
 from isar_anymal.robot.recording.session_finalizer import SessionFinalizer
 
 
@@ -130,6 +142,10 @@ def finalization(tmp_path, mocker):
         )
     mocker.patch(
         "isar_anymal.robot.recording.session_finalizer.validate_video", new=AsyncMock()
+    )
+    mocker.patch(
+        "isar_anymal.robot.recording.session_finalizer.probe_video_duration",
+        new=AsyncMock(return_value=10.0),
     )
     (tmp_path / "session.json").write_text("{}")
     (tmp_path / "front-00001.mkv").write_bytes(b"footage")
@@ -279,3 +295,96 @@ def test_maintenance_only_finalizes_inactive_sessions(recorder, active):
     assert session.status == "Processing"
     assert (directory / "session.json").exists()
     assert recorder._finalize.await_count == int(not active)
+
+
+def test_recorder_attaches_pushed_pose_samples_and_segment_timings_on_finalization(
+    tmp_path, mocker
+):
+    mocker.patch.object(PoseHandler, "register_update_pose_callback")
+    pose_handler = PoseHandler()
+
+    def state_event(x: float, timestamp_ns: str) -> StateEventDto:
+        return StateEventDto(
+            timestamp=timestamp_ns,
+            pose=PoseAtTimeDto(
+                timestamp=timestamp_ns,
+                pose=PoseDto(
+                    value=PoseValueDto(
+                        position=PositionDto(x=x, y=2.0, z=0.5),
+                        orientation=OrientationDto(qx=0.0, qy=0.0, qz=0.0, qw=1.0),
+                    )
+                ),
+            ),
+        )
+
+    pose_handler.update_pose_callback(state_event(1.0, "1764237601000000000"))
+
+    async def capture(stop, open_segment, update_camera):
+        for frame_time in (100.0, 200.0):
+            segment = open_segment("front", CaptureMetadata(source_codec="H264"))
+            segment.write_bytes(b"footage")
+            update_camera("front", CaptureMetadata(last_frame_at=frame_time))
+        pose_handler.update_pose_callback(state_event(3.0, "1764237606000000000"))
+        await asyncio.sleep(0.05)
+        stop.set()
+
+    mocker.patch(
+        "isar_anymal.robot.recording.session_finalizer.convert_segment",
+        new=AsyncMock(side_effect=lambda _, out, **__: out.write_bytes(b"video")),
+    )
+    mocker.patch(
+        "isar_anymal.robot.recording.session_finalizer.concatenate_segments",
+        new=AsyncMock(side_effect=lambda _, out: out.write_bytes(b"video")),
+    )
+    mocker.patch(
+        "isar_anymal.robot.recording.session_finalizer.validate_video", new=AsyncMock()
+    )
+    mocker.patch(
+        "isar_anymal.robot.recording.session_finalizer.probe_video_duration",
+        new=AsyncMock(side_effect=[5.0, 7.5]),
+    )
+
+    published_sessions = []
+    published_ready = threading.Event()
+
+    async def record_publish(session):
+        published_sessions.append(session.model_copy(deep=True))
+        if session.status == "Ready":
+            published_ready.set()
+
+    publisher = Mock(
+        publish_video=AsyncMock(return_value="mission/front.mp4"),
+        publish_session=AsyncMock(side_effect=record_publish),
+    )
+    recorder = AnymalMissionRecorder(
+        capture,
+        publisher,
+        directory=tmp_path,
+        pose_handler=pose_handler,
+        map_name="test_map",
+    )
+    try:
+        recorder.start("mission-1", "Inspection")
+        assert published_ready.wait(timeout=5)
+    finally:
+        recorder.close()
+
+    final_session = [s for s in published_sessions if s.status == "Ready"][-1]
+    assert final_session.pose_samples is not None
+    assert len(final_session.pose_samples) == 2
+    assert all(sample.map_name == "test_map" for sample in final_session.pose_samples)
+    assert all(sample.pose.frame == "asset" for sample in final_session.pose_samples)
+    assert [sample.source_timestamp for sample in final_session.pose_samples] == [
+        "2025-11-27T10:00:01+00:00",
+        "2025-11-27T10:00:06+00:00",
+    ]
+    timings = final_session.cameras["front"].segment_timings
+    assert timings is not None
+    assert [
+        (t.segment_index, t.video_start_seconds, t.duration_seconds) for t in timings
+    ] == [
+        (1, 0.0, 5.0),
+        (2, 5.0, 7.5),
+    ]
+    assert all(t.capture_start_at is not None for t in timings)
+    assert not (recorder._session_directory("mission-1") / POSE_LOG_FILENAME).exists()
