@@ -153,10 +153,10 @@ class _LiveKitRecorder:
         )
         return _TrackEncoder(path, event)
 
-    def _update_frame_arrival(self, camera: str) -> None:
+    def _update_frame_arrival(self, camera: str, received_at: float) -> None:
         """Update stall detection and persisted camera metadata after encoding."""
         self.observed[camera] = time.monotonic()
-        self.update_camera(camera, CaptureMetadata(last_frame_at=time.time()))
+        self.update_camera(camera, CaptureMetadata(last_frame_at=received_at))
 
     async def _record_track(
         self, track: Any, publication: Any, participant: Any
@@ -172,10 +172,11 @@ class _LiveKitRecorder:
             async for event in stream:
                 if self.stop.is_set():
                     break
+                received_at = time.time()
                 if encoder is None:
                     encoder = self._open_track_encoder(camera, publication, event)
                 await encoder.encode_event(event)
-                self._update_frame_arrival(camera)
+                self._update_frame_arrival(camera, received_at)
         except Exception as error:
             self._report_failure(error)
         finally:

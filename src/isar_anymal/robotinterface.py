@@ -61,6 +61,8 @@ class Robot(RobotInterface):
             partial(capture_livekit, self.anymal.generate_media_config),
             publisher,
             directory=settings.RECORDING_DATA_DIRECTORY,
+            pose_handler=self.anymal.pose_handler,
+            map_name=settings.MAP_NAME,
         )
 
     def initiate_mission(self, mission: Mission) -> None:

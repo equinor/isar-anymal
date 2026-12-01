@@ -6,18 +6,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 
-from robot_interface.recording_models import RecordingGap
+from robot_interface.recording_models import RecordingGap, SegmentTiming
 from robot_interface.recording_publisher import RecordingArtifact, RecordingPublisher
 
 from isar_anymal.robot.recording.ffmpeg import (
     concatenate_segments,
     convert_segment,
+    probe_video_duration,
     validate_video,
 )
 from isar_anymal.robot.recording.models import (
     DriverCameraRecording,
     DriverRecordingSession,
 )
+from isar_anymal.robot.recording.pose_collector import load_pose_samples
 
 logger = logging.getLogger(__name__)
 FINALIZED_MARKER = "finalized"
@@ -47,6 +49,9 @@ class SessionFinalizer:
         previous_status = session.status
         for camera in session.cameras.values():
             await self._finalize_camera_recording(session, camera, directory)
+        pose_samples = load_pose_samples(directory)
+        if pose_samples is not None:
+            session.pose_samples = pose_samples
         session.status = (
             "Ready"
             if session.cameras
@@ -95,8 +100,13 @@ class SessionFinalizer:
             converted = await self._convert_segments(
                 session, camera, directory, passthrough
             )
+            segment_timings = await self._build_segment_timings(
+                session.run_id, camera, converted
+            )
             stage = "concatenation"
-            final = await self._combine_segments(converted, directory, camera.key)
+            final = await self._combine_segments(
+                [path for _, path in converted], directory, camera.key
+            )
             stage = "upload"
             reference = await self.publisher.publish_video(
                 session.run_id,
@@ -109,6 +119,7 @@ class SessionFinalizer:
             )
             camera.status = "Ready"
             camera.artifact_reference = reference
+            camera.segment_timings = segment_timings
             camera.bytes = final.stat().st_size
             camera.finalization_mode = "remuxed" if passthrough else "transcoded"
             camera.error = None
@@ -146,8 +157,8 @@ class SessionFinalizer:
         camera: DriverCameraRecording,
         directory: Path,
         passthrough: bool,
-    ) -> list[Path]:
-        converted = []
+    ) -> list[tuple[int, Path]]:
+        converted: list[tuple[int, Path]] = []
         for segment in sorted(directory.glob(f"{camera.key}-*.mkv")):
             if not segment.stat().st_size:
                 continue
@@ -160,12 +171,50 @@ class SessionFinalizer:
                     rotation_degrees=camera.capture_metadata.rotation_degrees % 360,
                 )
                 await validate_video(output)
-                converted.append(output)
+                converted.append((self._segment_index_from_path(segment), output))
             except RuntimeError:
                 self._record_segment_gap(session, segment)
         if not converted:
             raise RuntimeError("No decodable footage")
         return converted
+
+    @staticmethod
+    def _segment_index_from_path(segment: Path) -> int:
+        return int(segment.stem.rsplit("-", 1)[1])
+
+    @staticmethod
+    async def _build_segment_timings(
+        run_id: str,
+        camera: DriverCameraRecording,
+        converted: list[tuple[int, Path]],
+    ) -> list[SegmentTiming] | None:
+        first_frames = {
+            segment.segment_index: segment.first_frame_at
+            for segment in camera.recorded_segments
+        }
+        timings: list[SegmentTiming] = []
+        video_offset = 0.0
+        try:
+            for segment_index, path in converted:
+                duration = await probe_video_duration(path)
+                timings.append(
+                    SegmentTiming(
+                        segment_index=segment_index,
+                        video_start_seconds=video_offset,
+                        duration_seconds=duration,
+                        capture_start_at=first_frames.get(segment_index),
+                    )
+                )
+                video_offset += duration
+        except Exception as error:
+            logger.warning(
+                "Skipping segment timings after duration probe failure mission_id=%s camera_id=%s error_type=%s",
+                run_id,
+                camera.camera_id,
+                type(error).__name__,
+            )
+            return None
+        return timings
 
     @staticmethod
     def _record_segment_gap(session: DriverRecordingSession, segment: Path) -> None:
