@@ -8,15 +8,24 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from robot_interface.mission_recording import MissionRecorder
-from robot_interface.recording_models import RecordingGap
+from robot_interface.recording_models import PoseSample, RecordingGap
 from robot_interface.recording_publisher import RecordingPublisher
 
+from isar_anymal.robot.api.anymal_api.server_sent_event_handlers.pose_handler import (
+    PoseHandler,
+    PoseUpdate,
+)
 from isar_anymal.robot.recording.models import (
     CameraEvent,
     Capture,
     CaptureMetadata,
     DriverCameraRecording,
     DriverRecordingSession,
+    RecordedSegment,
+)
+from isar_anymal.robot.recording.pose_collector import (
+    append_pose_sample,
+    pose_update_to_sample,
 )
 from isar_anymal.robot.recording.session_finalizer import (
     FINALIZED_MARKER,
@@ -33,16 +42,23 @@ def timestamp() -> str:
 class AnymalMissionRecorder(MissionRecorder):
     """A driver's single background loop owns all metadata and media callbacks."""
 
+    pose_handler: PoseHandler | None = None
+    map_name: str | None = None
+
     def __init__(
         self,
         capture: Capture,
         publisher: RecordingPublisher,
         *,
         directory: Path,
+        pose_handler: PoseHandler | None = None,
+        map_name: str | None = None,
     ) -> None:
         self.capture = capture
         self.publisher = publisher
         self.directory = directory
+        self.pose_handler = pose_handler
+        self.map_name = map_name
         self.directory.mkdir(parents=True, exist_ok=True)
         self.sessions: dict[str, DriverRecordingSession] = {}
         self.workers: dict[str, tuple[asyncio.Event, asyncio.Task[None]]] = {}
@@ -55,6 +71,8 @@ class AnymalMissionRecorder(MissionRecorder):
         self.thread.start()
         if not self.ready.wait(5):
             raise RuntimeError("Recording loop did not start")
+        if self.pose_handler is not None:
+            self.pose_handler.add_pose_listener(self._on_pose_update)
 
     def start(self, mission_id: str, mission_name: str) -> None:
         self.loop.call_soon_threadsafe(self._start_session, mission_id, mission_name)
@@ -63,6 +81,8 @@ class AnymalMissionRecorder(MissionRecorder):
         self.loop.call_soon_threadsafe(self._stop_session, mission_id, interrupted)
 
     def close(self) -> None:
+        if self.pose_handler is not None:
+            self.pose_handler.remove_pose_listener(self._on_pose_update)
         if not self.thread.is_alive():
             return
         future = asyncio.run_coroutine_threadsafe(self._shutdown(), self.loop)
@@ -149,6 +169,30 @@ class AnymalMissionRecorder(MissionRecorder):
     async def _publish(self, session: DriverRecordingSession) -> None:
         await self.publisher.publish_session(session)
 
+    def _on_pose_update(self, update: PoseUpdate) -> None:
+        if self.closing or not self.workers or not self.loop.is_running():
+            return
+        sample = pose_update_to_sample(update, map_name=self.map_name)
+        try:
+            self.loop.call_soon_threadsafe(self._record_pose_sample, sample)
+        except RuntimeError:
+            return
+
+    def _record_pose_sample(self, sample: PoseSample) -> None:
+        for run_id in self.workers:
+            session = self.sessions.get(run_id)
+            if session is not None and session.ended_at is None:
+                append_pose_sample(self._session_directory(session.run_id), sample)
+
+    def _record_initial_cached_pose(self, session: DriverRecordingSession) -> None:
+        if self.pose_handler is None:
+            return
+        cached = self.pose_handler.get_cached_pose()
+        if cached is None:
+            return
+        sample = pose_update_to_sample(cached, map_name=self.map_name)
+        append_pose_sample(self._session_directory(session.run_id), sample)
+
     def _start_session(self, mission_id: str, mission_name: str) -> None:
         if self.closing or mission_id in self.workers:
             return
@@ -167,6 +211,7 @@ class AnymalMissionRecorder(MissionRecorder):
         )
         self.sessions[mission_id] = session
         self._persist(session)
+        self._record_initial_cached_pose(session)
         stop = asyncio.Event()
         task = asyncio.create_task(self._capture_session(session, stop))
         self.workers[mission_id] = (stop, task)
@@ -205,6 +250,9 @@ class AnymalMissionRecorder(MissionRecorder):
             recording.apply_metadata(metadata)
             recording.status = "Recording"
             recording.segments += 1
+            recording.recorded_segments.append(
+                RecordedSegment(segment_index=recording.segments)
+            )
             recording.events.append(CameraEvent(type="started", at=timestamp()))
             logger.debug(
                 "Recording segment opened mission_id=%s camera_id=%s segment=%s codec=%s",
@@ -223,14 +271,24 @@ class AnymalMissionRecorder(MissionRecorder):
 
         def update_camera(camera: str, metadata: CaptureMetadata) -> None:
             recording = session.cameras[camera]
+            now = timestamp()
+            segment_updated = False
             if recording.first_frame_at is None:
-                recording.first_frame_at = timestamp()
+                recording.first_frame_at = now
                 logger.info(
                     "First recording footage received mission_id=%s camera_id=%s",
                     session.run_id,
                     camera,
                 )
+            if (
+                recording.recorded_segments
+                and recording.recorded_segments[-1].first_frame_at is None
+            ):
+                recording.recorded_segments[-1].first_frame_at = now
+                segment_updated = True
             recording.apply_metadata(metadata)
+            if segment_updated:
+                self._persist(session)
 
         try:
             while not stop.is_set():

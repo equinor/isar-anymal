@@ -198,9 +198,9 @@ def test_stored_status_uses_current_run_and_execution_id(
                 robot_monitor_mission(mission, robot, upload, mqtt), timeout=1
             )
 
-        error, _, cancelled = asyncio.run(monitor())
-        assert (error is None) == (expected == MissionStatus.Successful)
-        assert not cancelled
+        result = asyncio.run(monitor())
+        assert (result.error_message is None) == (expected == MissionStatus.Successful)
+        assert not result.is_aborted
         upload.assert_not_called()
         mqtt.publish_task_status.assert_not_called()
     task_lookup.assert_not_called()

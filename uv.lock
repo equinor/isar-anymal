@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -644,7 +644,7 @@ wheels = [
 
 [[package]]
 name = "isar"
-version = "2.9.0"
+version = "2.9.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alitra" },
@@ -676,9 +676,9 @@ dependencies = [
     { name = "transitions" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b6/21/ca1e777511fb5b7e74ea1f4bf63d7dbc3421674561f4256735d5c81a9855/isar-2.9.0.tar.gz", hash = "sha256:d74e4919c2ef52850cc19c9a155de3199ec5b817eee0e815b302ba7b9eb59a7d", size = 262707, upload-time = "2026-11-19T14:09:55.972Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/aa/0179d30290c6420a5a56ad2a4e72481cbfb7e598e609b3c397a8a701d4f6/isar-2.9.1.tar.gz", hash = "sha256:9ddc63fec39c9da5848f2248b88a7b427b996f6a8208cd6051371d65dd8508a5", size = 268955, upload-time = "2026-12-01T07:28:24.615Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/26/2a/eea6ef6624ca7611c9f0de79aff295136fedb444376dac53427a6e1885b8/isar-2.9.0-py3-none-any.whl", hash = "sha256:77311908e4f945f56f357947f97cee6d5f3cfb5d21b998520d6dde241d20b32f", size = 119737, upload-time = "2026-11-19T14:09:54.601Z" },
+    { url = "https://files.pythonhosted.org/packages/22/f8/b8c9da3c86d3af27768ded7644c26846e2ee96503661b18774490ad7eb7e/isar-2.9.1-py3-none-any.whl", hash = "sha256:10fb9b265728c1f49ef36773cb7a6bf7b4f9d52b469ab023704421adce5f4628", size = 122315, upload-time = "2026-12-01T07:28:23.504Z" },
 ]
 
 [[package]]
@@ -715,7 +715,7 @@ requires-dist = [
     { name = "av", specifier = ">=16,<20" },
     { name = "azure-storage-blob", marker = "extra == 'dev'" },
     { name = "black", marker = "extra == 'dev'" },
-    { name = "isar", specifier = ">=2.9.0" },
+    { name = "isar", specifier = ">=2.9.1" },
     { name = "isort", marker = "extra == 'dev'" },
     { name = "livekit", specifier = ">=1,<2" },
     { name = "mypy", marker = "extra == 'dev'" },
