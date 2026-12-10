@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 class MissionStatusHandler:
     def __init__(self) -> None:
         self.last_mission_event: MissionEventDto | None = None
+        # The robot reports Environment API tasks by label, which ISAR sets to its task ID.
+        self.undock_task_label: str = "undock"
         self.mission_status_sse_handler: SSEHandler = SSEHandler()
 
         self.register_update_mission_event_callback()
@@ -48,7 +50,7 @@ class MissionStatusHandler:
             if task_summary.task_id == task_id:
                 task_status = task_summary.status
                 task_outcome = task_summary.outcome
-            elif task_summary.task_id == "undock":
+            elif task_summary.task_id == self.undock_task_label:
                 if (
                     task_summary.status == ANYmalTaskStatus.TS_COMPLETED
                     and task_summary.outcome == Outcome.OC_FAILURE
