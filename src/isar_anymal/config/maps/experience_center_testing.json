@@ -1,0 +1,95 @@
+{
+  "name": "experience_center_testing",
+  "map_from": {
+    "name": "experience_center_testing_robot",
+    "reference_positions": {
+      "positions": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "frame": {
+            "name": "robot"
+          }
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "z": 0,
+          "frame": {
+            "name": "robot"
+          }
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "z": 0,
+          "frame": {
+            "name": "robot"
+          }
+        }
+      ],
+      "frame": {
+        "name": "robot"
+      }
+    },
+    "frame": {
+      "name": "robot"
+    }
+  },
+  "map_to": {
+    "name": "experience_center_testing_asset",
+    "reference_positions": {
+      "positions": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "frame": {
+            "name": "asset"
+          }
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "z": 0,
+          "frame": {
+            "name": "asset"
+          }
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "z": 0,
+          "frame": {
+            "name": "asset"
+          }
+        }
+      ],
+      "frame": {
+        "name": "asset"
+      }
+    },
+    "frame": {
+      "name": "asset"
+    },
+    "bounds": {
+      "position1": {
+        "x": -10000,
+        "y": -10000,
+        "z": -10000,
+        "frame": {
+          "name": "asset"
+        }
+      },
+      "position2": {
+        "x": 10000,
+        "y": 10000,
+        "z": 10000,
+        "frame": {
+          "name": "asset"
+        }
+      }
+    }
+  }
+}

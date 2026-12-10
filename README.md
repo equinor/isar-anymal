@@ -56,6 +56,19 @@ remove the ADS workload and obsolete configuration and add the Environment API
 settings before deploying this version. Inspection retrieval still uses
 Data Navigator; migration to Shift is a separate change.
 
+### Testing against the Shift server
+
+To test against d009 in the experience center, copy the commented Shift block in
+`.env.example` into `.env` and run `docker compose up --build`. Send missions to the
+local ISAR API on port 3000. `ANYMAL_MAP_NAME=experience_center_testing` is an identity
+alignment, so mission poses are given in the robot's map coordinates.
+
+`scripts/probe_environment_api.py` checks, without ISAR, which identifiers the robot
+reports for Environment API tasks (`task-ids`) and inspection targets (`asset-name`).
+Without `--start` it only creates the mission and waits for it to reach the robot.
+With `--start` the robot runs the mission, so the robot must be supervised.
+Created resources use the `ISAR-PROBE-` label prefix and are deleted afterwards.
+
 ## Video inspections
 
 `take_video` and `take_thermal_video` record normal-camera and thermal-camera video,
