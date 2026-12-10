@@ -103,10 +103,7 @@ class API:
             tasks=mission.tasks
         )
         plan = self.mission_planner.prepare(inspections)
-        self.mission_status_handler.task_ids = {
-            label: task.task_id for label, task in plan.tasks.items()
-        }
-        self.mission_status_handler.undock_task_id = plan.undock_task_id
+        self.mission_status_handler.undock_task_label = plan.undock_task_label
         time.sleep(settings.MISSION_SYNC_DELAY)
         return plan
 

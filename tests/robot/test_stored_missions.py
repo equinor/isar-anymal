@@ -222,7 +222,7 @@ def test_normal_mission_after_stored_mission_still_prepares_inspections(
         return_value=PreparedMission(
             mission_id="generated-plan",
             tasks={task.id: PreparedTask("server-task", "inspection")},
-            undock_task_id="server-undock",
+            undock_task_label="run-undock",
         ),
     )
     start = mocker.patch.object(robot.anymal, "start_mission", return_value="new-run")

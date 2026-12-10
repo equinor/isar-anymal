@@ -65,12 +65,7 @@ def test_that_initiate_mission_is_successful_for_a_normal_mission(
     assert robot.current_anymal_mission_id == expected_anymal_mission_id
     assert len(mission.tasks) == len(robot.inspection_handler.inspections_queue)
     assert len(robot.inspection_handler.missions_inspection_queue) == 1
-    assert robot.anymal.mission_status_handler.task_ids == {
-        "id2": "server-task-1",
-        "id3": "server-task-2",
-        "id4": "server-task-3",
-    }
-    assert robot.anymal.mission_status_handler.undock_task_id == "server-task-0"
+    assert robot.anymal.mission_status_handler.undock_task_label.endswith("-undock")
     assert robot.inspection_handler.inspections_queue[1][1].endswith("-served")
 
 

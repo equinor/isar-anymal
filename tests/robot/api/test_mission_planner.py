@@ -67,7 +67,7 @@ def test_prepares_all_modalities_and_maps_returned_ids(environment: Mock):
     inspections = inspections_for_all_modalities()
     plan = MissionPlanner(environment).prepare(inspections)
     assert plan.mission_id == "generated-mission"
-    assert plan.undock_task_id == "server-task-0"
+    assert plan.undock_task_label.endswith("-undock")
     assert set(plan.tasks) == {inspection["poi"]["name"] for inspection in inspections}
     tasks = environment.create_tasks.call_args.args[1]
     assert [task["missionTaskPlugin"] for task in tasks] == [
@@ -258,12 +258,11 @@ def test_zero_length_waypoint_edge_is_supported():
     "undock_failed, expected",
     [(False, TaskStatus.Successful), (True, TaskStatus.Failed)],
 )
-def test_task_status_uses_server_ids_including_undock(
+def test_task_status_matches_robot_reported_labels_including_undock(
     mocker: MockerFixture, undock_failed: bool, expected: TaskStatus
 ):
     handler = object.__new__(MissionStatusHandler)
-    handler.task_ids = {"isar-task": "server-task"}
-    handler.undock_task_id = "server-undock"
+    handler.undock_task_label = "run-undock"
     payload = {
         "status": "TS_COMPLETED",
         "outcome": "OC_SUCCESS",
@@ -276,11 +275,11 @@ def test_task_status_uses_server_ids_including_undock(
             TaskSummaryDto.model_validate(
                 {
                     **payload,
-                    "taskId": "server-undock",
+                    "taskId": "run-undock",
                     "outcome": "OC_FAILURE" if undock_failed else "OC_SUCCESS",
                 }
             ),
-            TaskSummaryDto.model_validate({**payload, "taskId": "server-task"}),
+            TaskSummaryDto.model_validate({**payload, "taskId": "isar-task"}),
         ],
     )
     assert handler.get_task_status("isar-task") == expected

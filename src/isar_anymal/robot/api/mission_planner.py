@@ -42,7 +42,7 @@ class PreparedTask:
 class PreparedMission:
     mission_id: str
     tasks: dict[str, PreparedTask]
-    undock_task_id: str
+    undock_task_label: str
 
 
 class MissionPlanner:
@@ -143,7 +143,7 @@ class MissionPlanner:
                     label: PreparedTask(by_label[label], asset_names[label])
                     for label in labels
                 },
-                undock_task_id=by_label[tasks[0]["label"]],
+                undock_task_label=tasks[0]["label"],
             )
         except Exception:
             logger.exception("Failed to prepare Environment API mission %s", run_label)

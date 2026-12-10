@@ -231,7 +231,7 @@ def test_mission_preparation_uses_documented_resource_endpoints(api: Environment
         "missions/mission-id/tasks",
     ]
     assert plan.mission_id == "mission-id"
-    assert plan.undock_task_id == "task-0"
+    assert plan.undock_task_label.endswith("-undock")
     assert plan.tasks[task.id].task_id == "task-1"
     action_body = api.request_handler.post.call_args_list[1].kwargs["json_body"]
     assert action_body["environmentItem"]["navigationGoalId"] == "nav-id"
