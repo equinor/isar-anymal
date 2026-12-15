@@ -144,15 +144,12 @@ class ANYmalAPI:
         if user_interaction_mode == self.get_user_interaction_mode():
             return
 
-        request_body: dict = {
-            "userInteractionMode": user_interaction_mode,
-            "leaseId": lease_id,
-        }
+        request_body: dict = {"userInteractionMode": user_interaction_mode}
         try:
             response: Response = self.request_handler.post(
                 url=f"{settings.SERVER_URL}/anymal-api/user-interaction-mode",
                 json_body=request_body,
-                params={"anymal": settings.ROBOT_NAME},
+                params={"anymal": settings.ROBOT_NAME, "leaseId": lease_id},
             )
         except RequestException as e:
             raise RobotCommunicationException(

@@ -119,9 +119,9 @@ def test_stored_start_bypasses_preparation_and_releases_control(
         "release",
     ]
     assert post.call_args_list[1].kwargs["json_body"] == {
-        "userInteractionMode": "UIM_AUTONOMOUS",
-        "leaseId": "lease",
+        "userInteractionMode": "UIM_AUTONOMOUS"
     }
+    assert post.call_args_list[1].kwargs["params"]["leaseId"] == "lease"
     assert post.call_args_list[2].kwargs["json_body"] == {
         "missionDescription": {"missionUid": "DiagnosticRoutine", "startingTaskUid": ""}
     }
