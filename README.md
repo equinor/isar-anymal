@@ -19,8 +19,9 @@ intermediate inspections continue on failure, as before.
 
 The Environment API is served at `ANYMAL_SERVER_URL/environment-api`, alongside
 the existing robot-control and Data Navigator APIs. It uses the same server and
-bearer token, authenticated with `ANYMAL_API_EMAIL` and `ANYMAL_API_PASSWORD`;
-no separate API URL is needed.
+bearer token, `ANYMAL_API_TOKEN`, a static token created for a user in the ANYmal
+server UI. It can be revoked or cycled there; requests fail if it is not set.
+No separate API URL is needed.
 Configure `ANYMAL_ENVIRONMENT_MAP_ID` with the server's map ID.
 `ANYMAL_MAP_NAME` still selects the local coordinate alignment and must correspond
 to the configured server map. The map ID is required for ad-hoc missions,

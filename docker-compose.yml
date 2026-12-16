@@ -26,7 +26,6 @@ services:
       - ANYMAL_ENVIRONMENT_MAP_ID=${ANYMAL_ENVIRONMENT_MAP_ID:?Set the Environment API map ID}
       - ANYMAL_MAP_NAME=${ANYMAL_MAP_NAME:-klab_compressor}
       - ANYMAL_API_URL=${ANYMAL_API_URL:-https://api.anymal.com}
-      - ANYMAL_API_EMAIL=${ANYMAL_API_EMAIL}
-      - ANYMAL_API_PASSWORD=${ANYMAL_API_PASSWORD}
+      - ANYMAL_API_TOKEN=${ANYMAL_API_TOKEN}
     # network_mode: "host"
     tty: true

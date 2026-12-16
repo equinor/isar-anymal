@@ -11,8 +11,7 @@ Stages:
   cleanup     Delete leftover probe resources.
 
 Configuration is read from the environment or .env (ANYMAL_SERVER_URL,
-ANYMAL_ROBOT_NAME, ANYMAL_ENVIRONMENT_MAP_ID, ANYMAL_API_EMAIL,
-ANYMAL_API_PASSWORD).
+ANYMAL_ROBOT_NAME, ANYMAL_ENVIRONMENT_MAP_ID, ANYMAL_API_TOKEN).
 
 Examples:
   python scripts/probe_environment_api.py task-ids
@@ -54,16 +53,7 @@ class Client:
         self.server = os.environ["ANYMAL_SERVER_URL"].rstrip("/")
         self.robot = os.environ["ANYMAL_ROBOT_NAME"]
         self.map_id = os.environ["ANYMAL_ENVIRONMENT_MAP_ID"]
-        response = requests.post(
-            f"{self.server}/authentication-service/auth/login",
-            json={
-                "email": os.environ["ANYMAL_API_EMAIL"],
-                "password": os.environ["ANYMAL_API_PASSWORD"],
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        self.headers = {"Authorization": f"Bearer {response.json()['accessToken']}"}
+        self.headers = {"Authorization": f"Bearer {os.environ['ANYMAL_API_TOKEN']}"}
 
     def request(self, method: str, path: str, **kwargs) -> requests.Response:
         response = requests.request(

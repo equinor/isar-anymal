@@ -25,9 +25,8 @@ class Settings(BaseSettings):
     # The basis for a coordinate transform between robot and asset maps
     MAP_NAME: str = Field(default="klab_compressor")
 
-    # Credentials for the API
-    API_EMAIL: str = Field(default="email")
-    API_PASSWORD: str = Field(default="password")
+    # Static bearer token for the ANYmal server, created per user in Shift
+    API_TOKEN: str = Field(default="")
 
     # Timeout for api requests
     API_REQUEST_TIMEOUT: float = Field(default=60)

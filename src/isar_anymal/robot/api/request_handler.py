@@ -1,5 +1,4 @@
 import logging
-import time
 import warnings
 from typing import Any
 
@@ -15,39 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 class RequestHandler:
-    def __init__(self) -> None:
-        self.token: str | None = None
-        self.token_expires_at: float | None = None
-
-    def request_token(self) -> str | None:
-        login_payload = {
-            "email": settings.API_EMAIL,
-            "password": settings.API_PASSWORD,
-        }
-        login_headers = {"Content-Type": "application/json"}
-        auth_url = f"{settings.SERVER_URL}/authentication-service/auth/login"
-
-        auth_response = requests.post(
-            auth_url,
-            headers=login_headers,
-            json=login_payload,
-            verify=False,
-        )
-        if auth_response.status_code is requests.codes.created:
-            self.token = auth_response.json()["accessToken"]
-            self.token_expires_at = time.time() + 900  # 15 minutes
-        return self.token
-
-    def get_token(self) -> str | None:
-        if (
-            self.token is None
-            or self.token_expires_at is None
-            or time.time() >= (self.token_expires_at - 300)
-        ):  # Refresh 5 minutes before expiry
-
-            return self.request_token()
-
-        return self.token
+    def get_token(self) -> str:
+        if not settings.API_TOKEN:
+            raise RequestException("ANYMAL_API_TOKEN is not set")
+        return settings.API_TOKEN
 
     def _base_request(
         self,

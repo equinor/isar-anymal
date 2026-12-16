@@ -158,6 +158,27 @@ def test_transport_and_malformed_responses_are_reported(api: EnvironmentAPI):
         api.get_waypoint_graph()
 
 
+def test_requests_use_static_api_token(mocker: MockerFixture):
+    mocker.patch.object(settings, "API_TOKEN", "static-token")
+    request = mocker.patch(
+        "isar_anymal.robot.api.request_handler.requests.request",
+        return_value=Response(),
+    )
+    request.return_value.status_code = 200
+    RequestHandler().get("https://server/anymal-api/state")
+    assert request.call_args.kwargs["headers"] == {
+        "Authorization": "Bearer static-token"
+    }
+
+
+def test_requests_fail_without_api_token(mocker: MockerFixture):
+    mocker.patch.object(settings, "API_TOKEN", "")
+    request = mocker.patch("isar_anymal.robot.api.request_handler.requests.request")
+    with pytest.raises(RequestException, match="ANYMAL_API_TOKEN is not set"):
+        RequestHandler().get("https://server/anymal-api/state")
+    request.assert_not_called()
+
+
 def test_delete_uses_existing_bearer_auth_and_accepts_no_content(mocker: MockerFixture):
     handler = RequestHandler()
     mocker.patch.object(handler, "get_token", return_value="test-token")
