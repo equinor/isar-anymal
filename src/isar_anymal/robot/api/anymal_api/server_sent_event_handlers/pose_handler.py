@@ -64,6 +64,10 @@ class PoseHandler:
         self.timestamp = timestamp
 
     def update_pose_callback(self, event: StateEventDto) -> None:
+        # State events are not guaranteed to contain a pose
+        if event.pose is None or event.pose.pose is None:
+            logger.debug(f"Ignoring state event without pose: {event}")
+            return
         try:
             self.set_pose(event.pose.pose.value)
             self.set_timestamp(event.timestamp)
