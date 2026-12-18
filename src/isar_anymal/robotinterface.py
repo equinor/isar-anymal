@@ -17,7 +17,7 @@ from robot_interface.models.mission.status import MissionStatus, RobotStatus, Ta
 from robot_interface.models.mission.task import InspectionTask
 from robot_interface.models.robots.media import MediaConfig
 from robot_interface.recording_publisher import RecordingPublisher
-from robot_interface.robot_interface import RobotInterface
+from robot_interface.robot_interface import Polygon, RobotInterface
 from robot_interface.telemetry.mqtt_client import TelemetryParameters
 
 from isar_anymal.config import settings
@@ -320,6 +320,9 @@ class Robot(RobotInterface):
 
     def robot_status(self) -> RobotStatus:
         return self.anymal.get_robot_status()
+
+    def update_exclusion_polygons(self, polygons: list[Polygon]) -> None:
+        raise NotImplementedError
 
     def get_battery_level(self) -> float:
         battery_level: float | None = self.anymal.battery_handler.battery.level

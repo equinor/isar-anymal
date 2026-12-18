@@ -3,7 +3,7 @@ from threading import Event
 
 import pytest
 from alitra import Frame, Orientation, Pose, Position
-from isar.models.events import RobotAsyncEvents
+from isar.models.events import AsyncEvents
 from isar.robot.robot_status import RobotStatusThread
 from pytest_mock import MockerFixture
 from requests import ConnectionError, HTTPError, RequestException, Timeout
@@ -356,7 +356,7 @@ def test_robot_status_polling_recovers_after_request_failure(
     robot.robot_status.side_effect = anymal.get_robot_status
     signal_exit = mocker.Mock(spec=Event)
     signal_exit.wait.side_effect = [False, False, False, True]
-    events = RobotAsyncEvents()
+    events = AsyncEvents()
     mocker.patch("isar.robot.robot_status.time.sleep")
     thread = RobotStatusThread(
         robot=robot, signal_exit=signal_exit, robot_async_events=events
