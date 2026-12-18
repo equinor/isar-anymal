@@ -119,6 +119,33 @@ def test_connection_refusal_warnings_are_rate_limited(clock, caplog):
     assert "11 consecutive failure(s) over 81s" in warnings[1]
 
 
+def test_server_error_event_backs_off_without_parsing_data(clock, caplog):
+    error_lines = [
+        b"",
+        b"event: error",
+        b"id: 1",
+        b"data: Cannot read properties of undefined (reading 'pan')",
+        b"",
+    ]
+    on_event = MagicMock()
+    clock.max_sleeps = 3
+    handler = SSEHandler()
+    handler.request_handler = MagicMock()
+    handler.request_handler.get.side_effect = [
+        _stream(clock, lines=error_lines) for _ in range(3)
+    ]
+
+    with pytest.raises(StopIteration):
+        handler.subscribe_to_sse(URL, on_event, MagicMock())
+
+    assert clock.sleeps == [0.1, 0.2, 0.4]
+    on_event.assert_not_called()
+    assert _messages(caplog, logging.ERROR) == []
+    warnings = _messages(caplog, logging.WARNING)
+    assert len(warnings) == 1
+    assert "Cannot read properties of undefined (reading 'pan')" in warnings[0]
+
+
 def test_recovery_is_logged_and_resets_backoff(clock, caplog):
     caplog.set_level(logging.INFO, logger=sse_handler.__name__)
     responses = [
