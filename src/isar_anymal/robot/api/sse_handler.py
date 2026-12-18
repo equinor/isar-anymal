@@ -150,8 +150,27 @@ class SSEHandler:
                 has_connected = True
 
             received_data: bool = False
+            event_type: str | None = None
+            server_error: str | None = None
             try:
                 for line in response.iter_lines():
+                    decoded_line: str = (
+                        line.decode("utf-8") if isinstance(line, bytes) else line
+                    )
+                    if not decoded_line:
+                        event_type = None
+                        continue
+                    if decoded_line.startswith("event:"):
+                        event_type = decoded_line[6:].strip()
+                        continue
+                    if event_type == "error":
+                        # The server reports failures as an SSE error event
+                        # and then closes the stream.
+                        if decoded_line.startswith("data:"):
+                            server_error = decoded_line[5:].strip()
+                            break
+                        continue
+
                     if not received_data:
                         received_data = True
                         health.record_healthy()
@@ -167,7 +186,11 @@ class SSEHandler:
                         continue
 
                     on_event(event)
-                if received_data:
+                if server_error is not None:
+                    health.record_failure(
+                        f"server sent error event: {server_error}", reconnect_delay
+                    )
+                elif received_data:
                     logger.info(f"SSE stream {url} ended, will re-establish connection")
                 else:
                     health.record_failure(
