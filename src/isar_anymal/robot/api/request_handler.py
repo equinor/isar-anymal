@@ -1,11 +1,12 @@
 import logging
-import time
 import warnings
 from typing import Any
 
 import requests
+from pydantic import BaseModel, ValidationError
 from requests.exceptions import HTTPError, RequestException
 from requests.models import Response
+from robot_interface.models.exceptions.robot_exceptions import RobotAPIException
 
 from isar_anymal.config import settings
 
@@ -13,39 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 class RequestHandler:
-    def __init__(self) -> None:
-        self.token: str | None = None
-        self.token_expires_at: float | None = None
-
-    def request_token(self) -> str | None:
-        login_payload = {
-            "email": settings.API_EMAIL,
-            "password": settings.API_PASSWORD,
-        }
-        login_headers = {"Content-Type": "application/json"}
-        auth_url = f"{settings.SERVER_URL}/authentication-service/auth/login"
-
-        auth_response = requests.post(
-            auth_url,
-            headers=login_headers,
-            json=login_payload,
-            verify=False,
-        )
-        if auth_response.status_code is requests.codes.created:
-            self.token = auth_response.json()["accessToken"]
-            self.token_expires_at = time.time() + 900  # 15 minutes
-        return self.token
-
-    def get_token(self) -> str | None:
-        if (
-            self.token is None
-            or self.token_expires_at is None
-            or time.time() >= (self.token_expires_at - 300)
-        ):  # Refresh 5 minutes before expiry
-
-            return self.request_token()
-
-        return self.token
+    def get_token(self) -> str:
+        if not settings.API_TOKEN:
+            raise RequestException("ANYMAL_API_TOKEN is not set")
+        return settings.API_TOKEN
 
     def _base_request(
         self,
@@ -83,16 +55,18 @@ class RequestHandler:
         try:
             response.raise_for_status()
         except HTTPError as e:
-            response_dict: dict = e.response.json()
-
             try:
-                error_message = response_dict["message"]
-                raise RequestException(error_message)
-            except KeyError:
-                logger.exception(
-                    f"Http error. Http status code= {response.status_code}. Http response body= {response.json()}"
-                )
-                raise e
+                payload = response.json()
+            except requests.JSONDecodeError:
+                payload = response.text
+            message = (
+                payload.get("message", payload.get("detail", payload))
+                if isinstance(payload, dict)
+                else payload
+            )
+            raise RequestException(
+                f"HTTP {response.status_code}: {message}", response=response
+            ) from e
         return response
 
     def get(
@@ -138,3 +112,23 @@ class RequestHandler:
             params=params,
             **kwargs,
         )
+
+    def delete(self, url: str) -> Response:
+        return self._base_request(
+            url=url,
+            method="DELETE",
+            headers=None,
+            timeout=settings.API_REQUEST_TIMEOUT,
+            json_body=None,
+        )
+
+
+def parse_response[TModel: BaseModel](
+    response: Response, model_type: type[TModel]
+) -> TModel:
+    try:
+        return model_type.model_validate(response.json())
+    except (requests.JSONDecodeError, ValidationError) as e:
+        message = f"Invalid API response for {model_type.__name__}: {e}"
+        logger.exception(message)
+        raise RobotAPIException(message) from e
